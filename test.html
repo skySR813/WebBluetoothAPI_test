@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>Pico W Web Bluetooth Test</title>
+</head>
+<body>
+  <button id="connect">接続</button>
+  <button id="ledOn" disabled>LED ON</button>
+  <button id="ledOff" disabled>LED OFF</button>
+  <p>受信データ (Notify): <span id="notifyVal">-</span></p>
+
+  <script>
+    const SERVICE_UUID = '12345678-1234-5678-1234-56789abcdef0';
+    const WRITE_CHAR_UUID = '12345678-1234-5678-1234-56789abcdef1';
+    const NOTIFY_CHAR_UUID = '12345678-1234-5678-1234-56789abcdef2';
+
+    let writeChar;
+
+    document.getElementById('connect').addEventListener('click', async () => {
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }]
+        });
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        writeChar = await service.getCharacteristic(WRITE_CHAR_UUID);
+        const notifyChar = await service.getCharacteristic(NOTIFY_CHAR_UUID);
+
+        await notifyChar.startNotifications();
+        notifyChar.addEventListener('characteristicvaluechanged', (e) => {
+          const val = e.target.value.getUint32(0, true); // リトルエンディアンで32bit整数受信
+          document.getElementById('notifyVal').textContent = val;
+        });
+
+        document.getElementById('ledOn').disabled = false;
+        document.getElementById('ledOff').disabled = false;
+        alert('接続しました');
+      } catch (err) {
+        console.error(err);
+        alert('エラー: ' + err);
+      }
+    });
+
+    document.getElementById('ledOn').addEventListener('click', async () => {
+      await writeChar.writeValue(new Uint8Array([1]));
+    });
+
+    document.getElementById('ledOff').addEventListener('click', async () => {
+      await writeChar.writeValue(new Uint8Array([0]));
+    });
+  </script>
+</body>
+</html>
